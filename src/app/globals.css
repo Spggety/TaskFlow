@@ -3,6 +3,9 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  --theme-icon: '☀️';
+  --theme-text: 'Light';
 }
 
 @theme inline {
@@ -23,4 +26,21 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+  transition: background-color 0.5s ease, color 0.5s ease;
+}
+
+html.dark {
+  --theme-icon: '🌙';
+  --theme-text: 'Dark';
+}
+
+.theme-button::before {
+  content: var(--theme-icon);
+  margin-right: 0.5rem;
+  transition: transform 0.2s ease;
+}
+
+.theme-button::after {
+  content: var(--theme-text);
+  transition: opacity 0.2s ease;
 }

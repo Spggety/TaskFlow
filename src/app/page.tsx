@@ -1,65 +1,76 @@
-import Image from "next/image";
+"use client";
+
+import { DndContext, closestCenter } from "@dnd-kit/core";
+import {
+  useTaskStore,
+  useTaskStoreInit,
+} from "@/features/tasks/store/taskStore";
+import { useModalStore } from "@/features/ui/store/modalStore";
+import TaskModal from "@/components/ui/TaskModal";
+import Column from "@/features/tasks/components/TaskColumn";
 
 export default function Home() {
+  const { tasks, updateTask, setTasks } = useTaskStore();
+  const { open } = useModalStore();
+
+  useTaskStoreInit();
+
+  const todoTasks = tasks.filter((t) => t.status === "todo");
+  const inProgressTasks = tasks.filter((t) => t.status === "in_progress");
+  const doneTasks = tasks.filter((t) => t.status === "done");
+  const handleDragEnd = (event: any) => {
+    const { active, over } = event;
+    if (!over) return;
+    const activeTask = tasks.find((t) => t.id === active.id);
+    if (!activeTask) return;
+    const taskId = active.id;
+    if (over.id === "todo" || over.id === "in_progress" || over.id === "done") {
+      updateTask(taskId, { status: over.id });
+    }
+
+    // 👇 если перетащили в другую колонку
+    if (activeTask.status !== over.id) {
+      setTasks(
+        tasks.map((t) => (t.id === active.id ? { ...t, status: over.id } : t)),
+      );
+      return;
+    }
+
+    // 👇 если внутри одной колонки (перестановка)
+    const columnTasks = tasks.filter((t) => t.status === activeTask.status);
+
+    const oldIndex = columnTasks.findIndex((t) => t.id === active.id);
+    const newIndex = columnTasks.findIndex((t) => t.id === over.id);
+
+    if (oldIndex === newIndex) return;
+
+    const newColumnTasks = [...columnTasks];
+    const [moved] = newColumnTasks.splice(oldIndex, 1);
+    newColumnTasks.splice(newIndex, 0, moved);
+
+    const otherTasks = tasks.filter((t) => t.status !== activeTask.status);
+
+    setTasks([...otherTasks, ...newColumnTasks]);
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <>
+      <button
+        onClick={() => open()}
+        className="mb-4 px-4 py-2 bg-emerald-600 text-white rounded-md hover:bg-emerald-500 transition-colors w-full cursor-pointer rounded-xl h-[100px] text-3xl font-bold"
+      >
+        Новая задача
+      </button>
+      <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <ul className="flex gap-2">
+          <Column id="todo" title="Новые задачи" tasks={todoTasks} />
+          <Column id="in_progress" title="В процессе" tasks={inProgressTasks} />
+          <Column id="done" title="Завершённые" tasks={doneTasks} />
+        </ul>
+      </DndContext>
+
+      {/* Модалка рендерится один раз */}
+      <TaskModal />
+    </>
   );
 }
